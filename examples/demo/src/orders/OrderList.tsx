@@ -1,8 +1,10 @@
 import * as React from 'react';
-import { Fragment, useCallback } from 'react';
+import { Fragment, useCallback, useEffect } from 'react';
 import {
     AutocompleteInput,
     BooleanField,
+    BulkDeleteButton,
+    BulkUpdateButton,
     Count,
     DataTable,
     DateField,
@@ -19,8 +21,10 @@ import {
     TopToolbar,
     useDefaultTitle,
     useListContext,
+    useStore,
 } from 'react-admin';
 import { useMediaQuery, Divider, Tabs, Tab, Theme } from '@mui/material';
+import AssignmentReturnIcon from '@mui/icons-material/AssignmentReturn';
 
 import CustomerReferenceField from '../visitors/CustomerReferenceField';
 import AddressField from '../visitors/AddressField';
@@ -101,7 +105,37 @@ const currencyStyle = {
     currency: 'USD',
 };
 
+const DeliveredBulkActionButtons = () => (
+    <>
+        <BulkUpdateButton
+            label="resources.orders.action.mark_as_returned"
+            icon={<AssignmentReturnIcon />}
+            data={{ returned: true }}
+            successMessage="resources.orders.notifications.marked_as_returned"
+        />
+        <BulkDeleteButton />
+    </>
+);
+
+// The selection is shared by all the tabs, and persisted when leaving the list.
+// Clear it when the status changes, so that bulk actions never apply to orders from another tab.
+const useClearSelectionOnStatusChange = () => {
+    const { filterValues, onUnselectItems } = useListContext();
+    const status = filterValues.status ?? 'ordered';
+    const [selectionStatus, setSelectionStatus] = useStore<string>(
+        'orders.selectionStatus'
+    );
+
+    useEffect(() => {
+        if (selectionStatus !== status) {
+            onUnselectItems();
+            setSelectionStatus(status);
+        }
+    }, [onUnselectItems, selectionStatus, setSelectionStatus, status]);
+};
+
 const TabbedDatagrid = () => {
+    useClearSelectionOnStatusChange();
     const listContext = useListContext();
     const { filterValues, setFilters, displayedFilters } = listContext;
     const isXSmall = useMediaQuery<Theme>(theme =>
@@ -158,7 +192,11 @@ const TabbedDatagrid = () => {
                         <OrdersTable storeKey={storeKeyByStatus.ordered} />
                     )}
                     {filterValues.status === 'delivered' && (
-                        <OrdersTable storeKey={storeKeyByStatus.delivered}>
+                        <OrdersTable
+                            storeKey={storeKeyByStatus.delivered}
+                            bulkActionButtons={deliveredBulkActionButtons}
+                            isRowSelectable={isDelivered}
+                        >
                             <Column
                                 field={BooleanField}
                                 source="returned"
@@ -176,21 +214,31 @@ const TabbedDatagrid = () => {
     );
 };
 
+// The previous tab's orders stay displayed while the delivered orders are loading
+const isDelivered = (order: Order) => order.status === 'delivered';
+const deliveredBulkActionButtons = <DeliveredBulkActionButtons />;
+
 const Column = DataTable.Col<Order>;
 const ColumnNumber = DataTable.NumberCol<Order>;
 
 const OrdersTable = React.memo(
     ({
         storeKey,
+        bulkActionButtons,
+        isRowSelectable,
         children,
     }: {
         storeKey: string;
+        bulkActionButtons?: React.ReactNode;
+        isRowSelectable?: (order: Order) => boolean;
         children?: React.ReactNode;
     }) => (
         <DataTable
             rowClick="edit"
             hiddenColumns={['total_ex_taxes', 'delivery_fees', 'taxes']}
             storeKey={storeKey}
+            bulkActionButtons={bulkActionButtons}
+            isRowSelectable={isRowSelectable}
         >
             <Column source="date">
                 <DateField source="date" showTime />

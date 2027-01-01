@@ -15,18 +15,47 @@ import {
     useTranslate,
     useDefaultTitle,
     useEditContext,
+    useNotify,
+    useRedirect,
+    useUnselect,
 } from 'react-admin';
 import { Card, CardContent, Box, Grid, Typography, Link } from '@mui/material';
 
-import { Customer } from '../types';
+import { Customer, Order } from '../types';
 import Basket from './Basket';
 import Totals from './Totals';
 
-const OrderEdit = () => (
-    <Edit title={<OrderTitle />} component="div">
-        <OrderForm />
-    </Edit>
-);
+const OrderEdit = () => {
+    const notify = useNotify();
+    const redirect = useRedirect();
+    const unselect = useUnselect('orders');
+
+    const handleSuccess = (
+        order: Order,
+        { previousData }: { previousData?: Order }
+    ) => {
+        // The order moves to another tab, so it must leave the current tab's selection
+        if (order.status !== previousData?.status) {
+            unselect([order.id]);
+        }
+        notify('resources.orders.notifications.updated', {
+            type: 'info',
+            messageArgs: { smart_count: 1 },
+            undoable: true,
+        });
+        redirect('list', 'orders');
+    };
+
+    return (
+        <Edit
+            title={<OrderTitle />}
+            component="div"
+            mutationOptions={{ onSuccess: handleSuccess }}
+        >
+            <OrderForm />
+        </Edit>
+    );
+};
 
 const OrderTitle = () => {
     const appTitle = useDefaultTitle();

@@ -102,6 +102,9 @@ const customEnglishMessages: TranslationMessages = {
             name: 'Order |||| Orders',
             amount: '1 order |||| %{smart_count} orders',
             title: 'Order %{reference}',
+            action: {
+                mark_as_returned: 'Mark as returned',
+            },
             fields: {
                 basket: {
                     delivery: 'Delivery',
@@ -133,6 +136,8 @@ const customEnglishMessages: TranslationMessages = {
                 created: 'Order created |||| %{smart_count} orders created',
                 updated: 'Order updated |||| %{smart_count} orders updated',
                 deleted: 'Order deleted |||| %{smart_count} orders deleted',
+                marked_as_returned:
+                    'Order marked as returned |||| %{smart_count} orders marked as returned',
             },
         },
         invoices: {
