@@ -215,7 +215,8 @@ const TabbedDatagrid = () => {
 };
 
 // The previous tab's orders stay displayed while the delivered orders are loading
-const isDelivered = (order: Order) => order.status === 'delivered';
+// DataTable passes undefined for selected orders from another page: keep them selected
+const isDelivered = (order?: Order) => !order || order.status === 'delivered';
 const deliveredBulkActionButtons = <DeliveredBulkActionButtons />;
 
 const Column = DataTable.Col<Order>;
@@ -230,10 +231,10 @@ const OrdersTable = React.memo(
     }: {
         storeKey: string;
         bulkActionButtons?: React.ReactNode;
-        isRowSelectable?: (order: Order) => boolean;
+        isRowSelectable?: (order?: Order) => boolean;
         children?: React.ReactNode;
     }) => (
-        <DataTable
+        <DataTable<Order>
             rowClick="edit"
             hiddenColumns={['total_ex_taxes', 'delivery_fees', 'taxes']}
             storeKey={storeKey}
