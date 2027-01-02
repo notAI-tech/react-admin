@@ -1,5 +1,12 @@
 import * as React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import {
+    act,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from '@testing-library/react';
 import fakeDataProvider from 'ra-data-fakerest';
 import polyglotI18nProvider from 'ra-i18n-polyglot';
 import {
@@ -57,6 +64,7 @@ const setup = ({ perPage = 25 } = {}) => {
     };
     const updateMany = jest.spyOn(dataProvider, 'updateMany');
     const store = memoryStore();
+    const queryClient = new QueryClient();
     const ui = (children: React.ReactNode) => (
         <TestMemoryRouter
             initialEntries={[
@@ -67,6 +75,7 @@ const setup = ({ perPage = 25 } = {}) => {
                 dataProvider={dataProvider}
                 i18nProvider={polyglotI18nProvider(() => englishMessages, 'en')}
                 store={store}
+                queryClient={queryClient}
             >
                 <ResourceContextProvider value="orders">
                     {children}
@@ -78,6 +87,22 @@ const setup = ({ perPage = 25 } = {}) => {
     const { rerender } = render(ui(<OrderList />));
     return {
         updateMany,
+        // Same cache update as the one made by an undoable edit
+        cancelOrder: (id: number) => {
+            act(() => {
+                queryClient.setQueriesData(
+                    { queryKey: ['orders', 'getList'] },
+                    (list: any) => ({
+                        ...list,
+                        data: list.data.map((record: any) =>
+                            record.id === id
+                                ? { ...record, status: 'cancelled' }
+                                : record
+                        ),
+                    })
+                );
+            });
+        },
         delayNextList: () => {
             let resolve = () => {};
             listDelay = new Promise(r => {
@@ -193,6 +218,24 @@ describe('OrderList', () => {
         expect(
             document.querySelector('.RaBulkActionsToolbar-collapsed')
         ).not.toBeNull();
+    });
+
+    it('should not select an order that has just been cancelled', async () => {
+        const { updateMany, cancelOrder } = setup();
+        await openTab('delivered', 'REF2');
+        cancelOrder(2);
+        await waitFor(() =>
+            expect(
+                screen.getByText('REF2').closest('tr')!.querySelector('input')
+            ).toHaveProperty('disabled', true)
+        );
+        fireEvent.click(document.querySelector('thead input')!);
+        fireEvent.click(await screen.findByText('Mark as returned'));
+        await screen.findByText('5 orders marked as returned');
+        fireEvent.click(document.body);
+
+        await waitFor(() => expect(updateMany).toHaveBeenCalledTimes(1));
+        expect(updateMany.mock.calls[0][1].ids).not.toContain(2);
     });
 
     it('should select all the delivered orders', async () => {

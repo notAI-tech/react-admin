@@ -111,6 +111,10 @@ const deliveredBulkActionButtons = (
     </>
 );
 
+// While loading or after an edit, the list may still show orders that don't
+// have the delivered status
+const isDelivered = (order: Order) => order.status === 'delivered';
+
 const TabbedDatagrid = () => {
     const listContext = useListContext();
     const { filterValues, setFilters, displayedFilters } = listContext;
@@ -171,6 +175,7 @@ const TabbedDatagrid = () => {
                         <OrdersTable
                             storeKey={storeKeyByStatus.delivered}
                             bulkActionButtons={deliveredBulkActionButtons}
+                            isRowSelectable={isDelivered}
                         >
                             <Column
                                 field={BooleanField}
@@ -196,10 +201,12 @@ const OrdersTable = React.memo(
     ({
         storeKey,
         bulkActionButtons,
+        isRowSelectable,
         children,
     }: {
         storeKey: string;
         bulkActionButtons?: React.ReactNode;
+        isRowSelectable?: (order: Order) => boolean;
         children?: React.ReactNode;
     }) => (
         <DataTable
@@ -207,6 +214,7 @@ const OrdersTable = React.memo(
             hiddenColumns={['total_ex_taxes', 'delivery_fees', 'taxes']}
             storeKey={storeKey}
             bulkActionButtons={bulkActionButtons}
+            isRowSelectable={isRowSelectable}
         >
             <Column source="date">
                 <DateField source="date" showTime />
