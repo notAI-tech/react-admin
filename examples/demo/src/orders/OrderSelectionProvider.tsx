@@ -21,7 +21,7 @@ const OrderSelectionProvider = ({
     children: React.ReactNode;
 }) => {
     const listContext = useListContext();
-    const { filterValues, resource, sort } = listContext;
+    const { filterValues, isPlaceholderData, resource, sort } = listContext;
     const [selectedIds, { select, toggle, clearSelection }] =
         useRecordSelection<Order>({ disableSyncWithStore: true });
     const selectAll = useSelectAll({
@@ -34,8 +34,9 @@ const OrderSelectionProvider = ({
         () => ({
             ...listContext,
             selectedIds,
-            onSelect: select,
-            onToggleItem: toggle,
+            // The placeholder rows may come from another tab
+            onSelect: isPlaceholderData ? ignore : select,
+            onToggleItem: isPlaceholderData ? ignore : toggle,
             onSelectAll: ({
                 limit,
                 queryOptions,
@@ -52,7 +53,15 @@ const OrderSelectionProvider = ({
                 }),
             onUnselectItems: () => clearSelection(),
         }),
-        [clearSelection, listContext, select, selectAll, selectedIds, toggle]
+        [
+            clearSelection,
+            isPlaceholderData,
+            listContext,
+            select,
+            selectAll,
+            selectedIds,
+            toggle,
+        ]
     );
     return (
         <ListContextProvider value={value as typeof listContext}>
@@ -60,5 +69,7 @@ const OrderSelectionProvider = ({
         </ListContextProvider>
     );
 };
+
+const ignore = () => {};
 
 export default OrderSelectionProvider;

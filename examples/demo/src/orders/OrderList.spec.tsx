@@ -51,6 +51,7 @@ const setup = ({ perPage = 25 } = {}) => {
             order(5, 'delivered'),
             order(6, 'delivered'),
             order(7, 'delivered'),
+            order(8, 'cancelled'),
         ],
         customers: [{ id: 1, first_name: 'Jane', last_name: 'Doe' }],
     });
@@ -202,6 +203,47 @@ describe('OrderList', () => {
 
         await waitFor(() => expect(updateMany).toHaveBeenCalledTimes(1));
         expect(updateMany.mock.calls[0][1].ids).toEqual([2]);
+    });
+
+    it('should ignore the delivered rows while loading another tab', async () => {
+        const { delayNextList } = setup();
+        await openTab('delivered', 'REF2');
+        const resolveList = delayNextList();
+        fireEvent.click(screen.getByRole('tab', { name: /cancelled/ }));
+        await waitFor(() => expect(screen.queryByText('Returned')).toBeNull());
+        fireEvent.click(document.querySelector('thead input')!);
+        resolveList();
+
+        await screen.findByText('REF8');
+        selectOrder('REF8');
+        await screen.findByText('1 item selected');
+    });
+
+    it('should select a range when an order of another page is selected', async () => {
+        const { updateMany } = setup({ perPage: 5 });
+        await openTab('delivered', 'REF7');
+        fireEvent.click(screen.getByLabelText('Go to next page'));
+        await screen.findByText('REF2');
+        selectOrder('REF2');
+        fireEvent.click(screen.getByLabelText('Go to previous page'));
+        await screen.findByText('REF6');
+        selectOrder('REF6');
+        fireEvent.click(
+            screen
+                .getByText('REF4')
+                .closest('tr')!
+                .querySelector('input[type="checkbox"]')!,
+            { shiftKey: true }
+        );
+        await screen.findByText('4 items selected');
+        fireEvent.click(await screen.findByText('Mark as returned'));
+        await screen.findByText('4 orders marked as returned');
+        fireEvent.click(document.body);
+
+        await waitFor(() => expect(updateMany).toHaveBeenCalledTimes(1));
+        expect([...updateMany.mock.calls[0][1].ids].sort()).toEqual([
+            2, 4, 5, 6,
+        ]);
     });
 
     it('should not keep the selection after leaving the list', async () => {

@@ -111,9 +111,9 @@ const deliveredBulkActionButtons = (
     </>
 );
 
-// While loading or after an edit, the list may still show orders that don't
-// have the delivered status
-const isDelivered = (order: Order) => order.status === 'delivered';
+// The list still shows an order that has just been cancelled until the edit
+// can't be undone anymore. The order is undefined when it's on another page.
+const isDelivered = (order?: Order) => !order || order.status === 'delivered';
 
 const TabbedDatagrid = () => {
     const listContext = useListContext();
