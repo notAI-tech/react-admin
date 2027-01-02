@@ -13,6 +13,15 @@ const moduleNameMapper = packages.reduce((mapper, dirName) => {
     return mapper;
 }, {});
 
+// Some examples depend on another version of React than the packages.
+// Use a single instance to avoid mixing both versions in the tests.
+['react', 'react-dom'].forEach(name => {
+    moduleNameMapper[`^${name}(/.*)?$`] = path.join(
+        __dirname,
+        `./node_modules/${name}$1`
+    );
+});
+
 module.exports = {
     globalSetup: './test-global-setup.js',
     setupFilesAfterEnv: ['./test-setup.js'],

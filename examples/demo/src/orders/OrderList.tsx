@@ -3,6 +3,7 @@ import { Fragment, useCallback } from 'react';
 import {
     AutocompleteInput,
     BooleanField,
+    BulkDeleteButton,
     Count,
     DataTable,
     DateField,
@@ -24,7 +25,9 @@ import { useMediaQuery, Divider, Tabs, Tab, Theme } from '@mui/material';
 
 import CustomerReferenceField from '../visitors/CustomerReferenceField';
 import AddressField from '../visitors/AddressField';
+import BulkMarkAsReturnedButton from './BulkMarkAsReturnedButton';
 import MobileGrid from './MobileGrid';
+import OrderSelectionProvider from './OrderSelectionProvider';
 import { Customer, Order } from '../types';
 
 const storeKeyByStatus = {
@@ -101,9 +104,17 @@ const currencyStyle = {
     currency: 'USD',
 };
 
+const deliveredBulkActionButtons = (
+    <>
+        <BulkMarkAsReturnedButton />
+        <BulkDeleteButton />
+    </>
+);
+
 const TabbedDatagrid = () => {
     const listContext = useListContext();
     const { filterValues, setFilters, displayedFilters } = listContext;
+    const status = filterValues.status ?? 'ordered';
     const isXSmall = useMediaQuery<Theme>(theme =>
         theme.breakpoints.down('sm')
     );
@@ -124,7 +135,7 @@ const TabbedDatagrid = () => {
             <Tabs
                 variant="fullWidth"
                 centered
-                value={filterValues.status ?? 'ordered'}
+                value={status}
                 indicatorColor="primary"
                 onChange={handleChange}
             >
@@ -152,13 +163,15 @@ const TabbedDatagrid = () => {
             {isXSmall ? (
                 <MobileGrid />
             ) : (
-                <>
-                    {(filterValues.status == null ||
-                        filterValues.status === 'ordered') && (
+                <OrderSelectionProvider key={status} status={status}>
+                    {status === 'ordered' && (
                         <OrdersTable storeKey={storeKeyByStatus.ordered} />
                     )}
-                    {filterValues.status === 'delivered' && (
-                        <OrdersTable storeKey={storeKeyByStatus.delivered}>
+                    {status === 'delivered' && (
+                        <OrdersTable
+                            storeKey={storeKeyByStatus.delivered}
+                            bulkActionButtons={deliveredBulkActionButtons}
+                        >
                             <Column
                                 field={BooleanField}
                                 source="returned"
@@ -167,10 +180,10 @@ const TabbedDatagrid = () => {
                             />
                         </OrdersTable>
                     )}
-                    {filterValues.status === 'cancelled' && (
+                    {status === 'cancelled' && (
                         <OrdersTable storeKey={storeKeyByStatus.cancelled} />
                     )}
-                </>
+                </OrderSelectionProvider>
             )}
         </Fragment>
     );
@@ -182,15 +195,18 @@ const ColumnNumber = DataTable.NumberCol<Order>;
 const OrdersTable = React.memo(
     ({
         storeKey,
+        bulkActionButtons,
         children,
     }: {
         storeKey: string;
+        bulkActionButtons?: React.ReactNode;
         children?: React.ReactNode;
     }) => (
         <DataTable
             rowClick="edit"
             hiddenColumns={['total_ex_taxes', 'delivery_fees', 'taxes']}
             storeKey={storeKey}
+            bulkActionButtons={bulkActionButtons}
         >
             <Column source="date">
                 <DateField source="date" showTime />

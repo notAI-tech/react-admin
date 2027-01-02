@@ -129,10 +129,15 @@ const customEnglishMessages: TranslationMessages = {
                 items: 'Items',
                 total: 'Totals',
             },
+            action: {
+                mark_as_returned: 'Mark as returned',
+            },
             notifications: {
                 created: 'Order created |||| %{smart_count} orders created',
                 updated: 'Order updated |||| %{smart_count} orders updated',
                 deleted: 'Order deleted |||| %{smart_count} orders deleted',
+                marked_as_returned:
+                    'Order marked as returned |||| %{smart_count} orders marked as returned',
             },
         },
         invoices: {

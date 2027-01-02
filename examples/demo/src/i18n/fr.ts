@@ -138,12 +138,17 @@ const customFrenchMessages: TranslationMessages = {
                 items: 'Articles',
                 total: 'Total',
             },
+            action: {
+                mark_as_returned: 'Marquer comme retournée',
+            },
             notifications: {
                 created: 'Commande créée |||| %{smart_count} commandes créées',
                 updated:
                     'Commande mise à jour |||| %{smart_count} commandes mises à jour',
                 deleted:
                     'Commande supprimée |||| %{smart_count} commandes supprimées',
+                marked_as_returned:
+                    'Commande marquée comme retournée |||| %{smart_count} commandes marquées comme retournées',
             },
         },
         invoices: {
