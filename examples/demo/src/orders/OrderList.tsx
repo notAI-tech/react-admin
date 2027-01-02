@@ -163,7 +163,7 @@ const TabbedDatagrid = () => {
             {isXSmall ? (
                 <MobileGrid />
             ) : (
-                <OrderSelectionProvider key={status} status={status}>
+                <OrderSelectionProvider key={status}>
                     {status === 'ordered' && (
                         <OrdersTable storeKey={storeKeyByStatus.ordered} />
                     )}

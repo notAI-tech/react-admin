@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
+    HandleSelectAllParams,
     ListContextProvider,
     useListContext,
     useRecordSelection,
@@ -10,44 +11,65 @@ import {
 import { Order } from '../types';
 
 /**
- * By default, the selection is shared by all the tabs of the order list.
- * Storing one selection per status prevents bulk actions from updating
- * orders selected in another tab.
+ * By default, the selection is persisted and shared by all the tabs of the
+ * order list, so it may contain orders that don't have the current status.
+ * Use a local selection instead, to be reset with a key for each status.
  */
 const OrderSelectionProvider = ({
-    status,
     children,
 }: {
-    status: string;
     children: React.ReactNode;
 }) => {
     const listContext = useListContext();
-    const { filterValues, resource, sort } = listContext;
-    const storeKey = `orders.${status}`;
-    const [selectedIds, { select, toggle, unselect }] =
-        useRecordSelection<Order>({ resource, storeKey });
-    const onSelectAll = useSelectAll({
+    const { filterValues, isPlaceholderData, resource, sort } = listContext;
+    const [selectedIds, { select, toggle, clearSelection }] =
+        useRecordSelection<Order>({ disableSyncWithStore: true });
+    const selectAll = useSelectAll({
         resource,
         sort,
         filter: filterValues,
-        storeKey,
+        disableSyncWithStore: true,
     });
-    const onUnselectItems = useCallback(
-        (fromAllStoreKeys?: boolean) => unselect(selectedIds, fromAllStoreKeys),
-        [selectedIds, unselect]
-    );
     const value = useMemo(
         () => ({
             ...listContext,
             selectedIds,
-            onSelect: select,
-            onSelectAll: onSelectAll as typeof listContext.onSelectAll,
-            onToggleItem: toggle,
-            onUnselectItems,
+            // The placeholder rows may come from another tab
+            onSelect: isPlaceholderData ? ignore : select,
+            onToggleItem: isPlaceholderData ? ignore : toggle,
+            onSelectAll: ({
+                limit,
+                queryOptions,
+            }: HandleSelectAllParams<Order> = {}) =>
+                selectAll({
+                    limit,
+                    queryOptions: {
+                        ...queryOptions,
+                        onSuccess: result => {
+                            select(result.data.map(({ id }) => id));
+                            queryOptions?.onSuccess?.(result);
+                        },
+                    },
+                }),
+            onUnselectItems: () => clearSelection(),
         }),
-        [listContext, onSelectAll, onUnselectItems, select, selectedIds, toggle]
+        [
+            clearSelection,
+            isPlaceholderData,
+            listContext,
+            select,
+            selectAll,
+            selectedIds,
+            toggle,
+        ]
     );
-    return <ListContextProvider value={value}>{children}</ListContextProvider>;
+    return (
+        <ListContextProvider value={value as typeof listContext}>
+            {children}
+        </ListContextProvider>
+    );
 };
+
+const ignore = () => {};
 
 export default OrderSelectionProvider;

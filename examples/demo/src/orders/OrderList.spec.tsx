@@ -25,7 +25,7 @@ const order = (id: number, status: string) => ({
     returned: false,
 });
 
-const setup = () => {
+const setup = ({ perPage = 25 } = {}) => {
     window.matchMedia = ((query: string) => ({
         matches: false,
         media: query,
@@ -34,37 +34,63 @@ const setup = () => {
         addEventListener: () => {},
         removeEventListener: () => {},
     })) as any;
+    let listDelay: Promise<void> | undefined;
     const baseDataProvider = fakeDataProvider({
         orders: [
             order(1, 'ordered'),
             order(2, 'delivered'),
             order(3, 'delivered'),
             order(4, 'delivered'),
+            order(5, 'delivered'),
+            order(6, 'delivered'),
+            order(7, 'delivered'),
         ],
         customers: [{ id: 1, first_name: 'Jane', last_name: 'Doe' }],
     });
     const dataProvider = {
         ...baseDataProvider,
         // ra-data-fakerest doesn't support the embed syntax used by the demo
-        getList: (resource: string, { meta, ...params }: any) =>
-            baseDataProvider.getList(resource, params),
+        getList: async (resource: string, { meta, ...params }: any) => {
+            if (params.pagination.perPage === perPage) await listDelay;
+            return baseDataProvider.getList(resource, params);
+        },
     };
     const updateMany = jest.spyOn(dataProvider, 'updateMany');
-    render(
-        <TestMemoryRouter initialEntries={['/orders']}>
+    const store = memoryStore();
+    const ui = (children: React.ReactNode) => (
+        <TestMemoryRouter
+            initialEntries={[
+                `/orders?filter=${encodeURIComponent('{"status":"ordered"}')}&sort=date&order=DESC&perPage=${perPage}&page=1`,
+            ]}
+        >
             <AdminContext
                 dataProvider={dataProvider}
                 i18nProvider={polyglotI18nProvider(() => englishMessages, 'en')}
-                store={memoryStore()}
+                store={store}
             >
                 <ResourceContextProvider value="orders">
-                    <OrderList />
+                    {children}
                 </ResourceContextProvider>
                 <Notification />
             </AdminContext>
         </TestMemoryRouter>
     );
-    return { updateMany };
+    const { rerender } = render(ui(<OrderList />));
+    return {
+        updateMany,
+        delayNextList: () => {
+            let resolve = () => {};
+            listDelay = new Promise(r => {
+                resolve = r;
+            });
+            return () => resolve();
+        },
+        leaveAndReturn: async () => {
+            rerender(ui(<p>Another page</p>));
+            await screen.findByText('Another page');
+            rerender(ui(<OrderList />));
+        },
+    };
 };
 
 const openTab = async (name: string, reference: string) => {
@@ -132,5 +158,56 @@ describe('OrderList', () => {
 
         await waitFor(() => expect(updateMany).toHaveBeenCalledTimes(1));
         expect(updateMany.mock.calls[0][1].ids).toEqual([2]);
+    });
+
+    it('should ignore the rows of the previous tab while loading', async () => {
+        const { updateMany, delayNextList } = setup();
+        await screen.findByText('REF1');
+        const resolveList = delayNextList();
+        fireEvent.click(screen.getByRole('tab', { name: /delivered/ }));
+        await screen.findByText('Returned');
+        selectOrder('REF1');
+        resolveList();
+
+        await screen.findByText('REF2');
+        selectOrder('REF2');
+        fireEvent.click(await screen.findByText('Mark as returned'));
+        await screen.findByText('Order marked as returned');
+        fireEvent.click(document.body);
+
+        await waitFor(() => expect(updateMany).toHaveBeenCalledTimes(1));
+        expect(updateMany.mock.calls[0][1].ids).toEqual([2]);
+    });
+
+    it('should not keep the selection after leaving the list', async () => {
+        const { leaveAndReturn } = setup();
+        await openTab('delivered', 'REF2');
+        selectOrder('REF2');
+        await screen.findByText('1 item selected');
+
+        await leaveAndReturn();
+        await screen.findByText('REF2');
+        expect(document.querySelectorAll('tbody input:checked')).toHaveLength(
+            0
+        );
+        expect(
+            document.querySelector('.RaBulkActionsToolbar-collapsed')
+        ).not.toBeNull();
+    });
+
+    it('should select all the delivered orders', async () => {
+        const { updateMany } = setup({ perPage: 5 });
+        await openTab('delivered', 'REF7');
+        fireEvent.click(document.querySelector('thead input')!);
+        fireEvent.click(await screen.findByText('Select all'));
+        await screen.findByText('6 items selected');
+        fireEvent.click(await screen.findByText('Mark as returned'));
+        await screen.findByText('6 orders marked as returned');
+        fireEvent.click(document.body);
+
+        await waitFor(() => expect(updateMany).toHaveBeenCalledTimes(1));
+        expect([...updateMany.mock.calls[0][1].ids].sort()).toEqual([
+            2, 3, 4, 5, 6, 7,
+        ]);
     });
 });
